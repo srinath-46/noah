@@ -3,7 +3,7 @@
 100% free, local-first **JARVIS / Ultron-style AI voice companion** for Windows 11 (tuned for Ryzen 5 5500, 32GB RAM, NVIDIA RTX 3060 Ti 8GB VRAM) — plus **Noah Web Mode** for Mobile & any laptop browser.
 
 ### Launch Noah Web (Mobile & Any Laptop)
-- **Live Web URL:** *(Deploy on Render using `render.yaml` and replace this link with your `.onrender.com` URL)*
+- **Live Web App:** **[Launch Noah Web](https://voice-noah-web.onrender.com)** (`https://voice-noah-web.onrender.com`)
 - [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy)
 - Run Web Mode locally: `uvicorn voice_noah.web:app --host 0.0.0.0 --port 8000`
 
