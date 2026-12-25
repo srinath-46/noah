@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Voice Noah — Mobile & Web Companion</title>
+  <style>
+    :root {
+      --bg: #050814;
+      --card: rgba(15, 23, 42, 0.92);
+      --border: #1e293b;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #0f172a, var(--bg) 65%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    .island {
+      width: 100%;
+      max-width: 540px;
+      background: var(--card);
+      border: 1.5px solid #334155;
+      border-radius: 26px;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.25s ease;
+    }
+    .island.listening { border-color: var(--accent); }
+    .island.speaking { border-color: var(--green); }
+    .island.thinking { border-color: var(--amber); }
+    .island.denied { border-color: var(--red); }
+    .state-left { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 13px; letter-spacing: 0.8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+    .listening .dot { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .speaking .dot { background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .thinking .dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+    .denied .dot { background: var(--red); box-shadow: 0 0 10px var(--red); }
+    .badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      color: var(--muted);
+      border: 1px solid #334155;
+    }
+    .badge.unlocked { color: #86efac; border-color: #166534; background: rgba(22, 101, 52, 0.25); }
+    .chat {
+      width: 100%;
+      max-width: 540px;
+      flex: 1;
+      margin: 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .msg {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      word-wrap: break-word;
+    }
+    .msg.user { align-self: flex-end; background: #0284c7; color: #fff; border-bottom-right-radius: 4px; }
+    .msg.noah { align-self: flex-start; background: #1e293b; border: 1px solid #334155; border-bottom-left-radius: 4px; }
+    .msg.err { border-color: var(--red); color: #fca5a5; }
+    .controls {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 8px;
+    }
+    input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 15px;
+      padding: 6px 8px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      color: #fff;
+      background: #0284c7;
+    }
+    button.mic { background: #1e293b; border: 1px solid #334155; }
+    button.mic.active { background: #dc2626; border-color: #ef4444; }
+  </style>
+</head>
+<body>
+  <div id="island" class="island">
+    <div class="state-left">
+      <span class="dot"></span>
+      <span id="stateText">IDLE</span>
+    </div>
+    <span id="lockBadge" class="badge">LOCKED (Say "Hey Noah")</span>
+  </div>
+
+  <div id="chat" class="chat">
+    <div class="msg noah">Say or type <b>"Hey Noah"</b> to unlock.</div>
+  </div>
+
+  <form id="form" class="controls">
+    <button type="button" id="micBtn" class="mic" title="Voice Input">Mic</button>
+    <input id="input" type="text" placeholder="Say 'Hey Noah' to unlock..." autocomplete="off" />
+    <button type="submit">Send</button>
+  </form>
+
+  <script>
+    const sid = localStorage.getItem("noah_sid") || crypto.randomUUID();
+    localStorage.setItem("noah_sid", sid);
+
+    const island = document.getElementById("island");
+    const stateText = document.getElementById("stateText");
+    const lockBadge = document.getElementById("lockBadge");
+    const chat = document.getElementById("chat");
+    const input = document.getElementById("input");
+    const form = document.getElementById("form");
+    const micBtn = document.getElementById("micBtn");
+    let currentAudio = null;
+
+    function setIsland(mode, unlocked) {
+      island.className = "island " + mode;
+      stateText.textContent = mode.toUpperCase() || "IDLE";
+      if (unlocked) {
+        lockBadge.textContent = "LIVE";
+        lockBadge.className = "badge unlocked";
+        input.placeholder = "Ask Noah...";
+      } else {
+        lockBadge.textContent = 'LOCKED (Say "Hey Noah")';
+        lockBadge.className = "badge";
+        input.placeholder = "Say 'Hey Noah' to unlock...";
+      }
+    }
+
+    function addMsg(text, who, isErr = false) {
+      const div = document.createElement("div");
+      div.className = "msg " + who + (isErr ? " err" : "");
+      div.textContent = text;
+      chat.appendChild(div);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    async function sendText(text) {
+      if (!text.trim()) return;
+      addMsg(text, "user");
+      setIsland("thinking", lockBadge.classList.contains("unlocked"));
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, session_id: sid, speak: true }),
+        });
+        const data = await res.json();
+        addMsg(data.reply || "...", "noah", Boolean(data.denied));
+        if (data.audio_b64) {
+          if (currentAudio) currentAudio.pause();
+          currentAudio = new Audio("data:audio/mp3;base64," + data.audio_b64);
+          setIsland(data.denied ? "denied" : "speaking", data.unlocked);
+          currentAudio.onended = () => setIsland(data.unlocked ? "listening" : "idle", data.unlocked);
+          currentAudio.play().catch(() => setIsland(data.unlocked ? "listening" : "idle", data.unlocked));
+        } else {
+          setIsland(data.denied ? "denied" : (data.unlocked ? "listening" : "idle"), data.unlocked);
+        }
+      } catch (e) {
+        addMsg("Connection error.", "noah", true);
+        setIsland("idle", false);
+      }
+    }
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = input.value;
+      input.value = "";
+      sendText(val);
+    });
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const rec = new SpeechRecognition();
+      rec.lang = "en-IN";
+      rec.interimResults = false;
+      rec.onstart = () => micBtn.classList.add("active");
+      rec.onend = () => micBtn.classList.remove("active");
+      rec.onresult = (ev) => {
+        const transcript = ev.results[0][0].transcript;
+        sendText(transcript);
+      };
+      micBtn.addEventListener("click", () => {
+        try { rec.start(); } catch {}
+      });
+    } else {
+      micBtn.style.display = "none";
+    }
+  </script>
+</body>
+</html>

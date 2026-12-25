@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "voice-noah"
+version = "0.1.0"
+description = "100% free, local-first JARVIS/Ultron-style AI voice companion for Windows 11"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyyaml>=6.0",
+    "numpy>=1.26",
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+ui = [
+    "PySide6>=6.6",
+]
+audio = [
+    "sounddevice>=0.4.6",
+    "openwakeword>=0.6.0",
+    "silero-vad>=5.1",
+    "faster-whisper>=1.0.0",
+]
+tts = [
+    "kokoro>=0.9.0",
+    "soundfile>=0.12.1",
+]
+xtts = [
+    "TTS>=0.22.0",
+]
+brain = [
+    "google-genai>=1.0.0",
+    "mss>=9.0.1",
+    "Pillow>=10.0.0",
+]
+windows = [
+    "pycaw>=20240210",
+    "comtypes>=1.4.0",
+    "nvidia-ml-py>=12.535.0",
+]
+all = [
+    "voice-noah[ui,audio,tts,brain,windows]",
+]
+
+[project.scripts]
+voice-noah = "voice_noah.main:main"
+noah = "voice_noah.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

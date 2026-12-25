@@ -1,0 +1,70 @@
+log_level: INFO
+
+audio:
+  sample_rate: 16000
+  frame_samples: 512
+  input_device: null
+  output_device: null
+
+wake_word:
+  enabled: true
+  model_name: hey_noah
+  custom_model_path: null
+  inference_framework: onnx
+  threshold: 0.3
+  cooldown_seconds: 1.5
+  continuous_listening: true
+
+vad:
+  threshold: 0.5
+  barge_in_threshold: 0.6
+  barge_in_min_frames: 3
+  no_speech_timeout_seconds: 30.0
+  silence_end_seconds: 0.8
+  max_utterance_seconds: 15.0
+
+stt:
+  model_size: small.en
+  device: cuda
+  compute_type: float16
+  language: en
+
+brain:
+  api_key: null
+  model: gemini-3.5-flash-lite
+  max_tool_turns: 5
+  temperature: 0.4
+  vision_max_width: 1280
+  vision_jpeg_quality: 80
+  local_llm_enabled: false
+
+tts:
+  default_engine: edge
+  kokoro_voice: am_michael
+  kokoro_speed: 1.0
+  voice_clone_enabled: false
+  voice_clone_consent_confirmed: false
+  voice_clone_reference_wav: null
+  xtts_language: en
+  xtts_device: cuda
+
+rgb:
+  enabled: true
+  host: 127.0.0.1
+  port: 6742
+  client_name: VoiceNoah
+  lumenrig_bridge_url: null
+  sync_with_assistant_state: true
+  update_hz: 20.0
+
+hud:
+  enabled: true
+  action_card_ttl_seconds: 3.0
+  telemetry_poll_seconds: 1.0
+  opacity: 0.92
+
+safety:
+  confirmation_timeout_seconds: 20.0
+  allowed_shell_cwd: null
+  allowed_file_roots: null
+  confirm_destructive_only: true
