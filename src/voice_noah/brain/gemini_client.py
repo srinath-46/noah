@@ -439,14 +439,19 @@ class GeminiFlashBrain:
         self._client_factory = client_factory
         self._genai_types = genai_types
         if system_instruction == DEFAULT_SYSTEM_INSTRUCTION:
-            memory_path = Path("memory.md")
-            if memory_path.is_file():
-                try:
-                    memory_text = memory_path.read_text(encoding="utf-8").strip()
-                    if memory_text:
-                        system_instruction = f"{system_instruction}\n\n{memory_text}"
-                except OSError:
-                    pass
+            for mem_file in ("memory.local.md", "memory.md"):
+                memory_path = Path(mem_file)
+                if memory_path.is_file():
+                    try:
+                        memory_text = memory_path.read_text(encoding="utf-8").strip()
+                        if memory_text:
+                            system_instruction = f"{system_instruction}\n\n{memory_text}"
+                            break
+                    except OSError:
+                        pass
+            extra_mem = os.environ.get("NOAH_EXTRA_MEMORY", "").strip()
+            if extra_mem:
+                system_instruction = f"{system_instruction}\n\n{extra_mem}"
         self.system_instruction = system_instruction
         self.raise_on_error = raise_on_error
         self.event_bus = event_bus
