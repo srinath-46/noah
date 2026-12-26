@@ -54,6 +54,43 @@ DEFAULT_SYSTEM_INSTRUCTION = (
 )
 
 
+_DOMAIN_KNOWLEDGE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "cybersecurity.md",
+        (
+            "zeek", "suricata", "wazuh", "mitre", "att&ck", "presidio", "spacy",
+            "siem", "elastic", "kql", "kali", "nmap", "ffuf", "burp", "sqlmap",
+            "tcpdump", "tshark", "hydra", "hashcat", "soc", "sentineliq", "threat",
+            "intrusion", "exfil", "phishing", "malware", "triage", "cve",
+        ),
+    ),
+    (
+        "fullstack.md",
+        (
+            "fastapi", "next.js", "nextjs", "typescript", "tailwind", "supabase",
+            "postgres", "postgresql", "rls", "sqlalchemy", "vercel", "render",
+            "cors", "asyncpg", "pydantic", "basileus", "react", "api",
+        ),
+    ),
+    (
+        "iot_aura.md",
+        (
+            "aura", "xiao", "nrf52", "nrf52840", "max30102", "tmp117", "i2c",
+            "ble", "uart", "lipo", "li-po", "arduino", "sensor", "sda", "scl",
+            "spo2", "ppg", "gpio", "esp32", "shield x",
+        ),
+    ),
+    (
+        "aiml_pc.md",
+        (
+            "xgboost", "isolation forest", "pytorch", "mlp", "relu", "dropout",
+            "rag", "embedding", "cuda", "vram", "3060", "ryzen", "powershell",
+            "nvidia-smi", "anomaly", "shap", "vector", "faiss", "qdrant",
+        ),
+    ),
+)
+
+
 class BrainError(RuntimeError):
     """Structured, recoverable error raised or returned by the Gemini Brain."""
 
@@ -458,6 +495,39 @@ class GeminiFlashBrain:
 
         self._cached_client: Any | None = client
         self._cached_api_key: str | None = None
+        self._domain_packs = self._load_domain_packs()
+
+    @staticmethod
+    def _load_domain_packs() -> dict[str, str]:
+        packs: dict[str, str] = {}
+        knowledge_dir = Path("knowledge")
+        if not knowledge_dir.is_dir():
+            return packs
+        for filename, _ in _DOMAIN_KNOWLEDGE_KEYWORDS:
+            path = knowledge_dir / filename
+            if path.is_file():
+                try:
+                    content = path.read_text(encoding="utf-8").strip()
+                    if content:
+                        packs[filename] = content
+                except OSError:
+                    pass
+        return packs
+
+    def _enrich_prompt_with_domain_knowledge(self, prompt: str) -> str:
+        if not self._domain_packs:
+            return prompt
+        low = prompt.lower()
+        matched: list[str] = []
+        for filename, keywords in _DOMAIN_KNOWLEDGE_KEYWORDS:
+            if filename in self._domain_packs and any(kw in low for kw in keywords):
+                matched.append(self._domain_packs[filename])
+                if len(matched) >= 2:
+                    break
+        if not matched:
+            return prompt
+        context_block = "\n\n".join(matched)
+        return f"{prompt}\n\n[Domain Reference]\n{context_block}"
 
     def _resolve_api_key(self) -> str | None:
         for candidate in (
@@ -705,6 +775,12 @@ class GeminiFlashBrain:
         executed_results: list[ToolResult] = []
         used_vision = False
 
+        effective_prompt = (
+            self._enrich_prompt_with_domain_knowledge(prompt)
+            if (self._injected_client is None and self._client_factory is None)
+            else prompt
+        )
+
         groq_key = os.environ.get("GROQ_API_KEY", "").strip()
         if (
             self._injected_client is None
@@ -714,7 +790,7 @@ class GeminiFlashBrain:
         ):
             groq_resp = self._try_generate_groq(
                 groq_key=groq_key,
-                prompt=prompt,
+                prompt=effective_prompt,
                 history=history,
                 tool_executor=tool_executor,
             )
@@ -736,7 +812,7 @@ class GeminiFlashBrain:
             )
 
         contents = _history_to_contents(history, genai_types)
-        initial_parts: list[Any] = [_make_text_part(prompt, genai_types)]
+        initial_parts: list[Any] = [_make_text_part(effective_prompt, genai_types)]
         if image is not None:
             initial_parts.append(_make_bytes_part(image.data, image.mime_type, genai_types))
             used_vision = True
